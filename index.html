@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HabitCircle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Firebase 9 Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <!-- React 18 via CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+  <!-- Babel Standalone for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #161D14;
+      --bg2:      #1E2A1B;
+      --bg3:      #253322;
+      --gold:     #C8993B;
+      --gold-lt:  #E0B96A;
+      --cream:    #EDE8DE;
+      --cream-dim:#B8B0A0;
+      --green:    #4A7C59;
+      --green-lt: #6AAA7A;
+      --red:      #B85C5C;
+      --shadow:   0 4px 24px rgba(0,0,0,0.45);
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--cream); font-family: 'DM Sans', sans-serif; }
+    #root { height: 100%; display: flex; flex-direction: column; }
+
+    h1, h2, h3 { font-family: 'Playfair Display', serif; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+
+    /* ── Header ── */
+    .header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--bg3);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow);
+    }
+    .header-logo { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--gold); letter-spacing: .5px; }
+    .header-logo span { color: var(--cream); }
+    .header-user { font-size: .8rem; color: var(--cream-dim); display: flex; align-items: center; gap: 8px; }
+    .header-user .badge { background: var(--bg3); border: 1px solid var(--gold); color: var(--gold); font-size: .7rem; padding: 2px 8px; border-radius: 20px; }
+    .btn-logout { background: none; border: 1px solid var(--bg3); color: var(--cream-dim); padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: .75rem; font-family: 'DM Sans', sans-serif; transition: all .2s; }
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Nav ── */
+    .nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--bg2);
+      border-top: 1px solid var(--bg3);
+      display: flex;
+      z-index: 100;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    }
+    .nav-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--cream-dim);
+      padding: 12px 8px 14px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .72rem;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: color .2s;
+    }
+    .nav-btn .nav-icon { font-size: 1.3rem; }
+    .nav-btn.active { color: var(--gold); }
+    .nav-btn.active .nav-icon { filter: drop-shadow(0 0 4px var(--gold)); }
+
+    /* ── Main scroll area ── */
+    .main { flex: 1; overflow-y: auto; padding: 20px 16px 90px; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--bg3);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ── Progress bar ── */
+    .progress-wrap { background: var(--bg3); border-radius: 99px; overflow: hidden; height: 8px; }
+    .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--green), var(--gold)); transition: width .4s ease; }
+    .progress-fill.full { background: linear-gradient(90deg, var(--gold), var(--gold-lt)); }
+
+    /* ── Habit row ── */
+    .habit-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--bg3);
+      margin-bottom: 8px;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: border-color .2s, background .2s;
+      user-select: none;
+    }
+    .habit-row:hover { border-color: var(--bg3); background: #2A3F27; }
+    .habit-row.done { border-color: var(--green); background: #1D2E1A; }
+    .habit-row.done .habit-name { text-decoration: line-through; color: var(--cream-dim); }
+    .habit-emoji { font-size: 1.4rem; width: 32px; text-align: center; flex-shrink: 0; }
+    .habit-name { flex: 1; font-size: .95rem; }
+    .habit-check {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid var(--bg3);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all .2s;
+      color: transparent; font-size: .8rem;
+    }
+    .habit-row.done .habit-check { border-color: var(--green); background: var(--green); color: white; }
+    .habit-type-badge { font-size: .65rem; padding: 2px 7px; border-radius: 20px; flex-shrink: 0; }
+    .badge-shared { background: #2A3F27; color: var(--green-lt); border: 1px solid var(--green); }
+    .badge-personal { background: #2A2A1A; color: var(--gold); border: 1px solid var(--gold); }
+
+    /* ── Buttons ── */
+    .btn {
+      background: var(--gold);
+      color: #111;
+      border: none;
+      padding: 11px 22px;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: .9rem;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+    }
+    .btn:hover { background: var(--gold-lt); }
+    .btn:active { transform: scale(.97); }
+    .btn-outline {
+      background: none;
+      border: 1.5px solid var(--bg3);
+      color: var(--cream-dim);
+      padding: 9px 18px;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-outline:hover { border-color: var(--cream-dim); color: var(--cream); }
+    .btn-danger {
+      background: none;
+      border: 1.5px solid var(--red);
+      color: var(--red);
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .8rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-danger:hover { background: var(--red); color: white; }
+
+    /* ── Input ── */
+    .input {
+      background: var(--bg3);
+      border: 1.5px solid #304230;
+      color: var(--cream);
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .9rem;
+      width: 100%;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .input:focus { border-color: var(--gold); }
+    .input::placeholder { color: var(--cream-dim); opacity: .6; }
+
+    /* ── Auth screen ── */
+    .auth-screen {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-box {
+      background: var(--bg2);
+      border: 1px solid var(--bg3);
+      border-radius: 20px;
+      padding: 36px 28px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: var(--shadow);
+    }
+    .auth-logo { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--gold); text-align: center; margin-bottom: 4px; }
+    .auth-sub { text-align: center; color: var(--cream-dim); font-size: .85rem; margin-bottom: 28px; }
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: .8rem; color: var(--cream-dim); margin-bottom: 6px; font-weight: 500; letter-spacing: .3px; }
+    .error-msg { color: #E07070; font-size: .8rem; margin-top: 10px; text-align: center; }
+    .auth-toggle { text-align: center; margin-top: 18px; font-size: .83rem; color: var(--cream-dim); }
+    .auth-toggle button { background: none; border: none; color: var(--gold); cursor: pointer; font-size: .83rem; font-family: 'DM Sans', sans-serif; text-decoration: underline; }
+
+    /* ── Section header ── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .section-title { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--cream); }
+    .section-title small { font-family: 'DM Sans', sans-serif; font-size: .75rem; color: var(--cream-dim); font-weight: 400; margin-left: 8px; }
+
+    /* ── Emoji picker ── */
+    .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; }
+    .emoji-btn {
+      background: var(--bg3); border: 2px solid transparent; border-radius: 10px;
+      font-size: 1.3rem; padding: 7px 4px; cursor: pointer; text-align: center; transition: all .15s;
+    }
+    .emoji-btn:hover { background: #2A3F27; }
+    .emoji-btn.selected { border-color: var(--gold); background: #2A2A1A; }
+
+    /* ── Circle board ── */
+    .member-card {
+      background: var(--bg2);
+      border: 1.5px solid var(--bg3);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .member-card.me { border-color: var(--gold); background: #1E2010; }
+    .member-card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .member-rank { font-size: 1.1rem; width: 28px; text-align: center; flex-shrink: 0; }
+    .member-name { flex: 1; font-weight: 600; font-size: 1rem; }
+    .member-pct { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--gold); }
+    .member-stats { font-size: .78rem; color: var(--cream-dim); margin-top: 4px; }
+
+    /* ── Today header card ── */
+    .today-hero {
+      background: linear-gradient(135deg, var(--bg2), var(--bg3));
+      border: 1px solid var(--bg3);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .today-greeting { font-size: .85rem; color: var(--cream-dim); margin-bottom: 2px; }
+    .today-date { font-family: 'Playfair Display', serif; font-size: 1.35rem; color: var(--cream); margin-bottom: 14px; }
+    .today-count { font-size: .85rem; color: var(--cream-dim); margin-top: 8px; }
+    .today-count strong { color: var(--cream); }
+
+    /* ── Add habit form ── */
+    .add-form {
+      background: var(--bg2);
+      border: 1px solid var(--bg3);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--bg3); margin: 16px 0; }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; color: var(--cream-dim); padding: 30px 20px; font-size: .9rem; }
+    .empty-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+    /* ── Loading ── */
+    .loading { display: flex; align-items: center; justify-content: center; min-height: 60px; color: var(--cream-dim); font-size: .9rem; gap: 10px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 20px; height: 20px; border: 2px solid var(--bg3); border-top-color: var(--gold); border-radius: 50%; animation: spin .7s linear infinite; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 200;
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 20px;
+    }
+    .modal {
+      background: var(--bg2); border: 1px solid var(--bg3);
+      border-radius: 20px 20px 16px 16px;
+      padding: 24px 20px 28px;
+      width: 100%; max-width: 440px;
+      box-shadow: var(--shadow);
+    }
+    .modal-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+/* ═══════════════════════════════════════════════════
+   FIREBASE CONFIG — paste yours here
+   ═══════════════════════════════════════════════════ */
+const firebaseConfig = {
+  apiKey:            "PASTE_YOUR_API_KEY_HERE",
+  authDomain:        "PASTE_YOUR_AUTH_DOMAIN_HERE",
+  databaseURL:       "PASTE_YOUR_DATABASE_URL_HERE",
+  projectId:         "PASTE_YOUR_PROJECT_ID_HERE",
+  storageBucket:     "PASTE_YOUR_STORAGE_BUCKET_HERE",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID_HERE",
+  appId:             "PASTE_YOUR_APP_ID_HERE"
+};
+/* ═══════════════════════════════════════════════════ */
+
+// Init Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ── DB helpers (all under habitcircle/) ──────────────
+const ref = (path) => db.ref(`habitcircle/${path}`);
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+}
+
+// ── Emoji presets ────────────────────────────────────
+const EMOJIS = [
+  "🏃","🧘","💪","🚴","🏊","🤸","⛹️","🧗",
+  "📖","✍️","🧠","🎯","💻","🎨","🎵","🎸",
+  "🥗","💧","🥤","🍎","🧃","☕","🍵","🥦",
+  "😴","🛏️","🌙","⏰","🧹","🪴","🐕","🐈",
+  "💰","📊","🗓️","✅","🔥","⭐","🌟","💎",
+  "🌿","🍃","🌱","☀️","🌙","❄️","🌸","🌺",
+  "🤝","❤️","🙏","😊","🎉","🏆","🎖️","🌈",
+];
+
+// ── Utility ──────────────────────────────────────────
+function hashPass(pass) {
+  // Simple non-crypto hash — good enough for a private friend group
+  let h = 0;
+  for (let i = 0; i < pass.length; i++) {
+    h = Math.imul(31, h) + pass.charCodeAt(i) | 0;
+  }
+  return h.toString(16);
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+function rankEmoji(i) {
+  return i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
+}
+
+// ══════════════════════════════════════════════════════
+//  App
+// ══════════════════════════════════════════════════════
+const { useState, useEffect, useRef, useCallback } = React;
+
+function App() {
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('hc_user')); } catch { return null; }
+  });
+
+  const login = useCallback((u) => {
+    sessionStorage.setItem('hc_user', JSON.stringify(u));
+    setUser(u);
+  }, []);
+
+  const logout = useCallback(() => {
+    sessionStorage.removeItem('hc_user');
+    setUser(null);
+  }, []);
+
+  if (!user) return <AuthScreen onLogin={login} />;
+
+  return <MainApp user={user} onLogout={logout} />;
+}
+
+// ══════════════════════════════════════════════════════
+//  Auth Screen
+// ══════════════════════════════════════════════════════
+function AuthScreen({ onLogin }) {
+  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    const u = username.trim().toLowerCase();
+    if (!u || u.length < 2) { setError('Username must be at least 2 characters.'); return; }
+    if (password.length < 4) { setError('Password must be at least 4 characters.'); return; }
+
+    setLoading(true);
+    try {
+      const usersSnap = await ref('users').once('value');
+      const users = usersSnap.val() || {};
+
+      if (mode === 'register') {
+        if (users[u]) { setError('Username already taken.'); setLoading(false); return; }
+        const isAdmin = Object.keys(users).length === 0;
+        const userData = { username: u, passwordHash: hashPass(password), isAdmin, joinedAt: Date.now() };
+        await ref(`users/${u}`).set(userData);
+        onLogin({ username: u, isAdmin });
+      } else {
+        if (!users[u]) { setError('Username not found.'); setLoading(false); return; }
+        if (users[u].passwordHash !== hashPass(password)) { setError('Wrong password.'); setLoading(false); return; }
+        onLogin({ username: u, isAdmin: !!users[u].isAdmin });
+      }
+    } catch (err) {
+      setError('Connection error. Check your Firebase config.');
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-box">
+        <div className="auth-logo">HabitCircle</div>
+        <div className="auth-sub">Your group accountability tracker</div>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="form-label">Username</label>
+            <input className="input" value={username} onChange={e => setUsername(e.target.value)}
+              placeholder="e.g. alex" autoComplete="username" autoCapitalize="none" />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Password</label>
+            <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)}
+              placeholder="••••••••" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+          </div>
+          {error && <div className="error-msg">{error}</div>}
+          <button className="btn" type="submit" style={{width:'100%', marginTop:18}} disabled={loading}>
+            {loading ? 'Please wait…' : mode === 'register' ? 'Create Account' : 'Sign In'}
+          </button>
+        </form>
+        <div className="auth-toggle">
+          {mode === 'login'
+            ? <>New here? <button onClick={() => { setMode('register'); setError(''); }}>Create account</button></>
+            : <>Have an account? <button onClick={() => { setMode('login'); setError(''); }}>Sign in</button></>}
+        </div>
+        {mode === 'register' && (
+          <div style={{marginTop:12, fontSize:'.75rem', color:'var(--cream-dim)', textAlign:'center', lineHeight:1.5}}>
+            The first person to register becomes the <strong style={{color:'var(--gold)'}}>admin</strong>.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+//  Main App
+// ══════════════════════════════════════════════════════
+function MainApp({ user, onLogout }) {
+  const [tab, setTab] = useState('today');
+
+  return (
+    <div id="app" style={{display:'flex', flexDirection:'column', minHeight:'100vh'}}>
+      <header className="header">
+        <div className="header-logo">Habit<span>Circle</span></div>
+        <div className="header-user">
+          {user.isAdmin && <span className="badge">Admin</span>}
+          <span>{user.username}</span>
+          <button className="btn-logout" onClick={onLogout}>Sign out</button>
+        </div>
+      </header>
+
+      <main className="main">
+        {tab === 'today'  && <TodayTab user={user} />}
+        {tab === 'circle' && <CircleTab user={user} />}
+        {tab === 'habits' && <HabitsTab user={user} />}
+      </main>
+
+      <nav className="nav">
+        <button className={`nav-btn ${tab === 'today' ? 'active' : ''}`} onClick={() => setTab('today')}>
+          <span className="nav-icon">☀️</span>Today
+        </button>
+        <button className={`nav-btn ${tab === 'circle' ? 'active' : ''}`} onClick={() => setTab('circle')}>
+          <span className="nav-icon">⭕</span>Circle
+        </button>
+        <button className={`nav-btn ${tab === 'habits' ? 'active' : ''}`} onClick={() => setTab('habits')}>
+          <span className="nav-icon">✦</span>Habits
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+//  Today Tab
+// ══════════════════════════════════════════════════════
+function TodayTab({ user }) {
+  const [sharedHabits, setSharedHabits] = useState(null);
+  const [personalHabits, setPersonalHabits] = useState(null);
+  const [checks, setChecks] = useState({});
+  const today = todayKey();
+
+  useEffect(() => {
+    const q1 = ref('sharedHabits').on('value', snap => setSharedHabits(snap.val() || {}));
+    const q2 = ref(`personalHabits/${user.username}`).on('value', snap => setPersonalHabits(snap.val() || {}));
+    const q3 = ref(`checkins/${today}/${user.username}`).on('value', snap => setChecks(snap.val() || {}));
+    return () => {
+      ref('sharedHabits').off('value', q1);
+      ref(`personalHabits/${user.username}`).off('value', q2);
+      ref(`checkins/${today}/${user.username}`).off('value', q3);
+    };
+  }, [user.username, today]);
+
+  const shared = sharedHabits ? Object.entries(sharedHabits).map(([id, h]) => ({...h, id, type:'shared'})) : [];
+  const personal = personalHabits ? Object.entries(personalHabits).map(([id, h]) => ({...h, id, type:'personal'})) : [];
+  const all = [...shared, ...personal];
+  const done = all.filter(h => checks[h.id]).length;
+  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+
+  async function toggle(habit) {
+    const path = `checkins/${today}/${user.username}/${habit.id}`;
+    if (checks[habit.id]) {
+      await ref(path).remove();
+    } else {
+      await ref(path).set(true);
+    }
+  }
+
+  if (sharedHabits === null || personalHabits === null) {
+    return <div className="loading"><div className="spinner"></div> Loading…</div>;
+  }
+
+  return (
+    <>
+      <div className="today-hero">
+        <div className="today-greeting">Good day,</div>
+        <div className="today-date">{formatDate(today)}</div>
+        <div className="progress-wrap">
+          <div className="progress-fill" style={{width: `${pct}%`}}></div>
+        </div>
+        <div className="today-count">
+          <strong>{done}</strong> of <strong>{all.length}</strong> habits complete &nbsp;·&nbsp; <strong>{pct}%</strong>
+        </div>
+      </div>
+
+      {all.length === 0 && (
+        <div className="empty">
+          <div className="empty-icon">🌱</div>
+          No habits yet. Head to the <strong>Habits</strong> tab to add some!
+        </div>
+      )}
+
+      {shared.length > 0 && (
+        <>
+          <div className="section-header"><div className="section-title">Group Habits <small>shared</small></div></div>
+          {shared.map(h => (
+            <HabitRow key={h.id} habit={h} done={!!checks[h.id]} onToggle={() => toggle(h)} />
+          ))}
+        </>
+      )}
+
+      {personal.length > 0 && (
+        <>
+          {shared.length > 0 && <hr className="divider" />}
+          <div className="section-header"><div className="section-title">My Habits <small>personal</small></div></div>
+          {personal.map(h => (
+            <HabitRow key={h.id} habit={h} done={!!checks[h.id]} onToggle={() => toggle(h)} />
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
+function HabitRow({ habit, done, onToggle }) {
+  return (
+    <div className={`habit-row ${done ? 'done' : ''}`} onClick={onToggle} role="checkbox" aria-checked={done} tabIndex={0}
+      onKeyDown={e => e.key === ' ' && (e.preventDefault(), onToggle())}>
+      <span className="habit-emoji">{habit.emoji || '✦'}</span>
+      <span className="habit-name">{habit.name}</span>
+      <span className={`habit-type-badge ${habit.type === 'shared' ? 'badge-shared' : 'badge-personal'}`}>
+        {habit.type === 'shared' ? 'group' : 'mine'}
+      </span>
+      <span className="habit-check">{done ? '✓' : ''}</span>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+//  Circle Tab
+// ══════════════════════════════════════════════════════
+function CircleTab({ user }) {
+  const [users, setUsers] = useState(null);
+  const [sharedHabits, setSharedHabits] = useState(null);
+  const [allPersonal, setAllPersonal] = useState(null);
+  const [allCheckins, setAllCheckins] = useState(null);
+  const today = todayKey();
+
+  useEffect(() => {
+    const q1 = ref('users').on('value', snap => setUsers(snap.val() || {}));
+    const q2 = ref('sharedHabits').on('value', snap => setSharedHabits(snap.val() || {}));
+    const q3 = ref('personalHabits').on('value', snap => setAllPersonal(snap.val() || {}));
+    const q4 = ref(`checkins/${today}`).on('value', snap => setAllCheckins(snap.val() || {}));
+    return () => {
+      ref('users').off('value', q1);
+      ref('sharedHabits').off('value', q2);
+      ref('personalHabits').off('value', q3);
+      ref(`checkins/${today}`).off('value', q4);
+    };
+  }, [today]);
+
+  if (!users || sharedHabits === null || allPersonal === null || allCheckins === null) {
+    return <div className="loading"><div className="spinner"></div> Loading…</div>;
+  }
+
+  const sharedCount = Object.keys(sharedHabits).length;
+  const members = Object.values(users).map(u => {
+    const personalCount = Object.keys(allPersonal[u.username] || {}).length;
+    const total = sharedCount + personalCount;
+    const checks = allCheckins[u.username] || {};
+    const done = Object.keys(checks).length;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { username: u.username, total, done, pct };
+  });
+
+  members.sort((a, b) => b.pct - a.pct || b.done - a.done);
+
+  return (
+    <>
+      <div className="section-header" style={{marginBottom:18}}>
+        <div className="section-title">Accountability Circle</div>
+      </div>
+      <div style={{fontSize:'.8rem', color:'var(--cream-dim)', marginBottom:16}}>
+        Today · {formatDate(today)} · {members.length} member{members.length !== 1 ? 's' : ''}
+      </div>
+
+      {members.length === 0 && (
+        <div className="empty"><div className="empty-icon">👥</div>No members yet.</div>
+      )}
+
+      {members.map((m, i) => (
+        <div key={m.username} className={`member-card ${m.username === user.username ? 'me' : ''}`}>
+          <div className="member-card-top">
+            <span className="member-rank">{rankEmoji(i)}</span>
+            <span className="member-name">
+              {m.username}
+              {m.username === user.username && <span style={{fontSize:'.7rem', color:'var(--gold)', marginLeft:6}}>(you)</span>}
+            </span>
+            <span className="member-pct">{m.pct}%</span>
+          </div>
+          <div className="progress-wrap">
+            <div className={`progress-fill ${m.pct === 100 ? 'full' : ''}`} style={{width:`${m.pct}%`}}></div>
+          </div>
+          <div className="member-stats">{m.done} / {m.total} habits completed today</div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════
+//  Habits Tab
+// ══════════════════════════════════════════════════════
+function HabitsTab({ user }) {
+  const [sharedHabits, setSharedHabits] = useState(null);
+  const [personalHabits, setPersonalHabits] = useState(null);
+
+  // Add-form state
+  const [showAddShared, setShowAddShared] = useState(false);
+  const [showAddPersonal, setShowAddPersonal] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newEmoji, setNewEmoji] = useState('✦');
+  const [addTarget, setAddTarget] = useState(null); // 'shared' | 'personal'
+
+  useEffect(() => {
+    const q1 = ref('sharedHabits').on('value', snap => setSharedHabits(snap.val() || {}));
+    const q2 = ref(`personalHabits/${user.username}`).on('value', snap => setPersonalHabits(snap.val() || {}));
+    return () => {
+      ref('sharedHabits').off('value', q1);
+      ref(`personalHabits/${user.username}`).off('value', q2);
+    };
+  }, [user.username]);
+
+  function openAdd(type) {
+    setAddTarget(type);
+    setNewName('');
+    setNewEmoji('✦');
+    if (type === 'shared') setShowAddShared(true);
+    else setShowAddPersonal(true);
+  }
+
+  function closeAdd() {
+    setShowAddShared(false);
+    setShowAddPersonal(false);
+    setAddTarget(null);
+  }
+
+  async function addHabit() {
+    const name = newName.trim();
+    if (!name) return;
+    const id = `h_${Date.now()}`;
+    const data = { name, emoji: newEmoji, createdAt: Date.now(), createdBy: user.username };
+    if (addTarget === 'shared') {
+      await ref(`sharedHabits/${id}`).set(data);
+    } else {
+      await ref(`personalHabits/${user.username}/${id}`).set(data);
+    }
+    closeAdd();
+  }
+
+  async function deleteShared(id) {
+    if (!confirm('Delete this group habit? This will remove it for everyone.')) return;
+    await ref(`sharedHabits/${id}`).remove();
+  }
+
+  async function deletePersonal(id) {
+    await ref(`personalHabits/${user.username}/${id}`).remove();
+  }
+
+  if (sharedHabits === null || personalHabits === null) {
+    return <div className="loading"><div className="spinner"></div> Loading…</div>;
+  }
+
+  const shared = Object.entries(sharedHabits).map(([id, h]) => ({...h, id}));
+  const personal = Object.entries(personalHabits).map(([id, h]) => ({...h, id}));
+
+  return (
+    <>
+      {/* ── Group Habits ── */}
+      <div className="section-header">
+        <div className="section-title">Group Habits <small>visible to all</small></div>
+        {user.isAdmin && (
+          <button className="btn" style={{padding:'7px 14px', fontSize:'.8rem'}} onClick={() => openAdd('shared')}>+ Add</button>
+        )}
+      </div>
+
+      {shared.length === 0 && (
+        <div className="empty" style={{paddingTop:10}}>
+          <div className="empty-icon">🤝</div>
+          {user.isAdmin ? 'Add a group habit for everyone.' : 'No group habits yet — ask your admin to add some.'}
+        </div>
+      )}
+      {shared.map(h => (
+        <div key={h.id} className="habit-row" style={{cursor:'default'}}>
+          <span className="habit-emoji">{h.emoji}</span>
+          <span className="habit-name">{h.name}</span>
+          <span className="habit-type-badge badge-shared">group</span>
+          {user.isAdmin && (
+            <button className="btn-danger" style={{padding:'4px 10px', fontSize:'.72rem'}} onClick={() => deleteShared(h.id)}>✕</button>
+          )}
+        </div>
+      ))}
+
+      <hr className="divider" />
+
+      {/* ── Personal Habits ── */}
+      <div className="section-header">
+        <div className="section-title">My Habits <small>private</small></div>
+        <button className="btn" style={{padding:'7px 14px', fontSize:'.8rem'}} onClick={() => openAdd('personal')}>+ Add</button>
+      </div>
+
+      {personal.length === 0 && (
+        <div className="empty" style={{paddingTop:10}}>
+          <div className="empty-icon">🌿</div>
+          Add personal habits only you can see.
+        </div>
+      )}
+      {personal.map(h => (
+        <div key={h.id} className="habit-row" style={{cursor:'default'}}>
+          <span className="habit-emoji">{h.emoji}</span>
+          <span className="habit-name">{h.name}</span>
+          <span className="habit-type-badge badge-personal">mine</span>
+          <button className="btn-danger" style={{padding:'4px 10px', fontSize:'.72rem'}} onClick={() => deletePersonal(h.id)}>✕</button>
+        </div>
+      ))}
+
+      {/* ── Add Modal ── */}
+      {(showAddShared || showAddPersonal) && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && closeAdd()}>
+          <div className="modal">
+            <div className="modal-title">
+              {addTarget === 'shared' ? '🤝 New Group Habit' : '🌿 New Personal Habit'}
+            </div>
+            <div className="form-group">
+              <label className="form-label">Habit name</label>
+              <input className="input" value={newName} onChange={e => setNewName(e.target.value)}
+                placeholder="e.g. Morning run" onKeyDown={e => e.key === 'Enter' && addHabit()}
+                autoFocus />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Pick an emoji</label>
+              <div style={{display:'flex', alignItems:'center', gap:10, marginBottom:6}}>
+                <span style={{fontSize:'1.6rem'}}>{newEmoji}</span>
+                <span style={{fontSize:'.8rem', color:'var(--cream-dim)'}}>selected</span>
+              </div>
+              <div className="emoji-grid">
+                {EMOJIS.map(e => (
+                  <button key={e} className={`emoji-btn ${newEmoji === e ? 'selected' : ''}`}
+                    onClick={() => setNewEmoji(e)}>{e}</button>
+                ))}
+              </div>
+            </div>
+            <div style={{display:'flex', gap:10, marginTop:18}}>
+              <button className="btn-outline" onClick={closeAdd} style={{flex:1}}>Cancel</button>
+              <button className="btn" onClick={addHabit} style={{flex:2}} disabled={!newName.trim()}>Add Habit</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Mount ──────────────────────────────────────────────
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
